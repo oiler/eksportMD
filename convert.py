@@ -22,6 +22,14 @@ from lxml import etree
 import markdownify
 
 
+MIME_TO_EXT = {
+    "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif",
+    "image/webp": "webp", "application/pdf": "pdf",
+    "application/octet-stream": "bin",
+}
+IMAGE_MIMES = {"image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"}
+
+
 def parse_enex(path: Path):
     """Yield note dicts from a .enex file."""
     tree = etree.parse(str(path))
@@ -117,7 +125,52 @@ def preprocess_enml(content: str, resources: list[dict]) -> tuple[BeautifulSoup,
     Normalize ENML for markdownify. Returns (soup, attachment_map).
     attachment_map: {hash: {'filename': str, 'data': bytes, 'mime': str}}
     """
-    raise NotImplementedError
+    soup = BeautifulSoup(content, "lxml")
+
+    # Build resource lookup by hash
+    resource_map = {r["hash"]: r for r in resources if r.get("hash")}
+    attachment_map = {}
+
+    # Code blocks: monospace style or en-codeblock class
+    for div in soup.find_all("div"):
+        style = div.get("style", "")
+        classes = div.get("class", [])
+        is_code = "monospace" in style or "en-codeblock" in classes
+        if is_code:
+            pre = soup.new_tag("pre")
+            code = soup.new_tag("code")
+            code.string = div.get_text()
+            pre.append(code)
+            div.replace_with(pre)
+
+    # Checkboxes
+    for todo in soup.find_all("en-todo"):
+        checked = todo.get("checked", "false").lower() == "true"
+        marker = "- [x] " if checked else "- [ ] "
+        todo.replace_with(marker)
+
+    # Media → Obsidian references
+    for media in soup.find_all("en-media"):
+        hash_val = media.get("hash", "")
+        mime = media.get("type", "application/octet-stream")
+        resource = resource_map.get(hash_val)
+
+        if resource:
+            filename = resource.get("filename") or ""
+            if not filename:
+                ext = MIME_TO_EXT.get(mime, "bin")
+                filename = f"attachment-{hash_val}.{ext}"
+            is_image = mime in IMAGE_MIMES
+            ref = f"![[{filename}]]" if is_image else f"[[{filename}]]"
+            # Decode attachment data
+            raw_data = resource.get("data", "")
+            binary = base64.b64decode(raw_data) if raw_data else b""
+            attachment_map[hash_val] = {"filename": filename, "data": binary, "mime": mime}
+            media.replace_with(ref)
+        else:
+            media.decompose()
+
+    return soup, attachment_map
 
 
 def convert_note(note: dict) -> tuple[str, dict]:
