@@ -28,7 +28,21 @@ def parse_enex(path: Path):
 
 def sanitize_filename(title: str, used: set[str]) -> str:
     """Return a filesystem-safe, collision-free filename (without .md extension)."""
-    raise NotImplementedError
+    INVALID = r'[\\/:*?"<>|\x00]'
+    name = re.sub(INVALID, "-", title)
+    name = re.sub(r"-+", "-", name)          # collapse consecutive dashes
+    name = name.strip("- ")                   # strip leading/trailing
+    name = name[:200]                         # truncate
+    if not name:
+        name = "Untitled"
+
+    if name not in used:
+        return name
+
+    counter = 2
+    while f"{name}-{counter}" in used:
+        counter += 1
+    return f"{name}-{counter}"
 
 
 def parse_enml_date(date_str: str) -> str:
