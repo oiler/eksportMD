@@ -79,7 +79,12 @@ def main():
     parser.add_argument("--limit", type=int, default=None, help="Max notes per .enex file (for testing)")
     args = parser.parse_args()
 
+    if not args.input.is_dir():
+        print(f"Error: input directory not found: {args.input}")
+        return
+
     if args.output.exists():
+        print(f"Output directory exists and will be overwritten: {args.output}")
         shutil.rmtree(args.output)
     args.output.mkdir(parents=True)
 
