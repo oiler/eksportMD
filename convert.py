@@ -105,12 +105,16 @@ def parse_enml_date(date_str: str) -> str:
 
 def build_frontmatter(note: dict) -> str:
     """Return a YAML frontmatter block string for a note dict."""
+    def yaml_quote(s: str) -> str:
+        """Quote a YAML string value to handle colons, special chars, etc."""
+        return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
     lines = ["---"]
-    lines.append(f"title: {note['title']}")
+    lines.append(f"title: {yaml_quote(note['title'])}")
     if note.get("tags"):
         lines.append("tags:")
         for tag in note["tags"]:
-            lines.append(f"  - {tag}")
+            lines.append(f"  - {yaml_quote(tag)}")
     if note.get("created"):
         lines.append(f"created: {parse_enml_date(note['created'])}")
     if note.get("updated"):

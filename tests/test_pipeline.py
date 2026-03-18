@@ -34,8 +34,8 @@ def test_write_note_includes_frontmatter(tmp_path):
     write_note(note, notebook_dir, set())
     text = (notebook_dir / "FM Note.md").read_text()
     assert "---" in text
-    assert "title: FM Note" in text
-    assert "- x" in text
+    assert 'title: "FM Note"' in text
+    assert '- "x"' in text
 
 
 def test_empty_note_is_skipped(tmp_path):

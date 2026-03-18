@@ -15,14 +15,14 @@ def test_parse_date_empty_returns_empty():
 def test_frontmatter_contains_title():
     note = {"title": "My Note", "tags": [], "created": "20230412T091500Z", "updated": "20230412T091500Z"}
     fm = build_frontmatter(note)
-    assert "title: My Note" in fm
+    assert 'title: "My Note"' in fm
 
 
 def test_frontmatter_contains_tags():
     note = {"title": "X", "tags": ["a", "b"], "created": "20230412T091500Z", "updated": "20230412T091500Z"}
     fm = build_frontmatter(note)
-    assert "- a" in fm
-    assert "- b" in fm
+    assert '- "a"' in fm
+    assert '- "b"' in fm
 
 
 def test_frontmatter_empty_tags_omitted():
