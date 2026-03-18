@@ -12,8 +12,15 @@ def test_invalid_chars_replaced():
     assert sanitize_filename('Note: "hello" / world', set()) == "Note- -hello- - world"
 
 
-def test_consecutive_dashes_collapsed():
+def test_invalid_chars_produce_multiple_dashes():
+    # Tests that all-invalid-char input falls back to Untitled
+    # (not testing consecutive-dash collapse, which happens before this)
     assert sanitize_filename("???", set()) == "Untitled"
+
+
+def test_consecutive_dashes_collapsed():
+    # A??B → A--B after replacement → A-B after collapse
+    assert sanitize_filename("A??B", set()) == "A-B"
 
 
 def test_leading_trailing_stripped():

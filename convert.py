@@ -27,7 +27,10 @@ def parse_enex(path: Path):
 
 
 def sanitize_filename(title: str, used: set[str]) -> str:
-    """Return a filesystem-safe, collision-free filename (without .md extension)."""
+    """Return a filesystem-safe, collision-free filename (without .md extension).
+
+    Caller is responsible for adding the returned name to `used` after each call.
+    """
     INVALID = r'[\\/:*?"<>|\x00]'
     name = re.sub(INVALID, "-", title)
     name = re.sub(r"-+", "-", name)          # collapse consecutive dashes
