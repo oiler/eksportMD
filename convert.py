@@ -11,6 +11,7 @@
 
 import argparse
 import base64
+import hashlib
 import re
 import shutil
 from datetime import datetime
@@ -23,7 +24,41 @@ import markdownify
 
 def parse_enex(path: Path):
     """Yield note dicts from a .enex file."""
-    raise NotImplementedError
+    tree = etree.parse(str(path))
+    root = tree.getroot()
+
+    for note_el in root.findall("note"):
+        def text(tag, default=""):
+            el = note_el.find(tag)
+            return el.text or default if el is not None else default
+
+        tags = [t.text for t in note_el.findall("tag") if t.text]
+        content = text("content")
+
+        resources = []
+        for res in note_el.findall("resource"):
+            data_el = res.find("data")
+            mime_el = res.find("mime")
+            filename_el = res.find(".//resource-attributes/file-name")
+            raw_b64 = data_el.text.strip() if data_el is not None and data_el.text else ""
+            # Compute MD5 of decoded binary to match <en-media hash="...">
+            binary = base64.b64decode(raw_b64) if raw_b64 else b""
+            md5_hash = hashlib.md5(binary).hexdigest() if binary else ""
+            resources.append({
+                "data": raw_b64,
+                "mime": mime_el.text if mime_el is not None else "application/octet-stream",
+                "hash": md5_hash,
+                "filename": filename_el.text if filename_el is not None else "",
+            })
+
+        yield {
+            "title": text("title", "Untitled"),
+            "created": text("created"),
+            "updated": text("updated"),
+            "tags": tags,
+            "content": content,
+            "resources": resources,
+        }
 
 
 def sanitize_filename(title: str, used: set[str]) -> str:
