@@ -12,6 +12,7 @@
 import argparse
 import base64
 import hashlib
+import itertools
 import re
 import shutil
 from datetime import datetime
@@ -178,7 +179,14 @@ def convert_note(note: dict) -> tuple[str, dict]:
     Run the full conversion pipeline for one note.
     Returns (markdown_body, attachment_map).
     """
-    raise NotImplementedError
+    soup, attachment_map = preprocess_enml(note["content"], note.get("resources", []))
+
+    # Scope to en-note body if present
+    en_note = soup.find("en-note")
+    target = en_note if en_note else soup
+
+    md = markdownify.markdownify(str(target), heading_style="ATX")
+    return md.strip(), attachment_map
 
 
 def write_note(note: dict, notebook_dir: Path, used_names: set[str]) -> dict:
@@ -188,12 +196,71 @@ def write_note(note: dict, notebook_dir: Path, used_names: set[str]) -> dict:
     'title': str
     'error': str (only if status == 'error')
     """
-    raise NotImplementedError
+    title = note.get("title", "Untitled")
+    try:
+        md_body, attachment_map = convert_note(note)
+
+        # Check for empty note
+        if not md_body.strip():
+            return {"status": "skipped", "title": title}
+
+        filename = sanitize_filename(title, used_names)
+        used_names.add(filename)
+
+        frontmatter = build_frontmatter(note)
+        full_content = frontmatter + "\n" + md_body + "\n"
+
+        md_path = notebook_dir / f"{filename}.md"
+        md_path.write_text(full_content, encoding="utf-8")
+
+        # Write attachments
+        if attachment_map:
+            att_dir = notebook_dir / "attachments"
+            att_dir.mkdir(exist_ok=True)
+            for att in attachment_map.values():
+                (att_dir / att["filename"]).write_bytes(att["data"])
+
+        return {"status": "converted", "title": title}
+
+    except Exception as e:
+        # Write error placeholder
+        filename = sanitize_filename(title, used_names)
+        used_names.add(filename)
+        error_note = {**note, "conversion_error": True}
+        frontmatter = build_frontmatter(error_note)
+        raw_content = note.get("content", "")
+        placeholder = (
+            frontmatter
+            + f"\n**Conversion error:** {e}\n\n"
+            + "```xml\n" + raw_content + "\n```\n"
+        )
+        (notebook_dir / f"{filename}.md").write_text(placeholder, encoding="utf-8")
+        return {"status": "error", "title": title, "error": str(e)}
 
 
 def process_enex_file(enex_path: Path, output_dir: Path, limit: int | None) -> dict:
     """Process one .enex file. Returns stats dict."""
-    raise NotImplementedError
+    notebook_name = enex_path.stem
+    notebook_dir = output_dir / notebook_name
+    notebook_dir.mkdir(parents=True, exist_ok=True)
+
+    stats = {"converted": 0, "skipped": 0, "errors": []}
+    used_names: set[str] = set()
+
+    notes = parse_enex(enex_path)
+    if limit is not None:
+        notes = itertools.islice(notes, limit)
+
+    for note in notes:
+        result = write_note(note, notebook_dir, used_names)
+        if result["status"] == "converted":
+            stats["converted"] += 1
+        elif result["status"] == "skipped":
+            stats["skipped"] += 1
+        else:
+            stats["errors"].append((result["title"], result.get("error", "")))
+
+    return stats
 
 
 def main():
