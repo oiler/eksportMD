@@ -68,3 +68,11 @@ def test_en_media_non_image_uses_wiki_link():
     text = soup.get_text()
     assert "[[doc.pdf]]" in text
     assert "![[" not in text
+
+
+def test_en_media_fallback_filename():
+    resources = [{"hash": "abc123", "mime": "image/png", "data": "", "filename": ""}]
+    soup, attachment_map = preprocess_enml(MEDIA_ENML, resources)
+    text = soup.get_text()
+    assert "![[attachment-abc123.png]]" in text
+    assert attachment_map["abc123"]["filename"] == "attachment-abc123.png"

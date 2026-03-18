@@ -125,7 +125,7 @@ def preprocess_enml(content: str, resources: list[dict]) -> tuple[BeautifulSoup,
     Normalize ENML for markdownify. Returns (soup, attachment_map).
     attachment_map: {hash: {'filename': str, 'data': bytes, 'mime': str}}
     """
-    soup = BeautifulSoup(content, "lxml")
+    soup = BeautifulSoup(content, "lxml-xml")
 
     # Build resource lookup by hash
     resource_map = {r["hash"]: r for r in resources if r.get("hash")}
@@ -165,7 +165,7 @@ def preprocess_enml(content: str, resources: list[dict]) -> tuple[BeautifulSoup,
             # Decode attachment data
             raw_data = resource.get("data", "")
             binary = base64.b64decode(raw_data) if raw_data else b""
-            attachment_map[hash_val] = {"filename": filename, "data": binary, "mime": mime}
+            attachment_map[hash_val] = {"filename": filename, "data": binary, "mime": resource["mime"]}
             media.replace_with(ref)
         else:
             media.decompose()
