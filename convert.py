@@ -85,12 +85,31 @@ def sanitize_filename(title: str, used: set[str]) -> str:
 
 def parse_enml_date(date_str: str) -> str:
     """Convert ENML date (YYYYMMDDTHHmmssZ) to ISO 8601 string."""
-    raise NotImplementedError
+    if not date_str:
+        return ""
+    try:
+        dt = datetime.strptime(date_str, "%Y%m%dT%H%M%SZ")
+        return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return date_str  # return raw if unparseable
 
 
 def build_frontmatter(note: dict) -> str:
     """Return a YAML frontmatter block string for a note dict."""
-    raise NotImplementedError
+    lines = ["---"]
+    lines.append(f"title: {note['title']}")
+    if note.get("tags"):
+        lines.append("tags:")
+        for tag in note["tags"]:
+            lines.append(f"  - {tag}")
+    if note.get("created"):
+        lines.append(f"created: {parse_enml_date(note['created'])}")
+    if note.get("updated"):
+        lines.append(f"updated: {parse_enml_date(note['updated'])}")
+    if note.get("conversion_error"):
+        lines.append("conversion_error: true")
+    lines.append("---")
+    return "\n".join(lines) + "\n"
 
 
 def preprocess_enml(content: str, resources: list[dict]) -> tuple[BeautifulSoup, dict]:
