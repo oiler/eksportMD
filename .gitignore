@@ -1,0 +1,14 @@
+.DS_Store
+enex/
+vault/
+output/
+.claude
+errors.json
+__pycache__
+.env
+.claude/settings.local.json
+.claude/todos/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
